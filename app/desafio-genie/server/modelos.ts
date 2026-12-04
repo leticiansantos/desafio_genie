@@ -55,12 +55,34 @@ const VOCABULARIO = 'Genie, Genie One, Databricks, Genie Pitch, SQL.';
  * Which kind of endpoint transcribes: a chat model that hears audio (Gemini, the default) or the Whisper served by
  * scripts/registrar_whisper.py for workspaces without Gemini (MODEL_STT_TIPO=whisper in the installation file).
  */
-const sttWhisper = () => (process.env.DATABRICKS_SERVING_ENDPOINT_STT_TIPO ?? '').trim().toLowerCase() === 'whisper';
+const tipoStt = () => (process.env.DATABRICKS_SERVING_ENDPOINT_STT_TIPO ?? '').trim().toLowerCase();
+/** "whisper": scripts/registrar_whisper.py; "whisper-system": system.ai.whisper_large_v3 served by the Instalar notebook. */
+const sttWhisper = () => tipoStt() === 'whisper' || tipoStt() === 'whisper-system';
+
+/** First transcribed text in a serving response, whatever the shape (string, list of strings or rows with "text"). */
+function textoPredicao(out: unknown): string {
+  const p = (out as { predictions?: unknown })?.predictions ?? out;
+  const um = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v === 'object' && 'text' in v ? um((v as { text: unknown }).text) : Array.isArray(v) ? um(v[0]) : '');
+  return um(p);
+}
+
+/** system.ai.whisper_large_v3 (MLflow transformers flavor): base64 audio in, text out; the language is detected. */
+async function chamarWhisperSystem(b64: string): Promise<unknown> {
+  try {
+    return await chamar('stt', { inputs: [b64] });
+  } catch (e) {
+    // Some serving versions only take the tabular form of the same input.
+    console.log('[pitch] transcrição: formato alternativo:', (e as Error).message);
+    return chamar('stt', { dataframe_split: { columns: ['audio'], data: [[b64]] } });
+  }
+}
 
 async function transcreverWhisper(wav: Buffer): Promise<string> {
-  const out = (await chamar('stt', { dataframe_records: [{ audio: wav.toString('base64'), language: 'pt', prompt: VOCABULARIO }] })) as { predictions?: { text?: string }[] | { text?: string[] } };
-  const p = out.predictions;
-  const t = (Array.isArray(p) ? p[0]?.text : p?.text?.[0]) ?? '';
+  const b64 = wav.toString('base64');
+  const out = tipoStt() === 'whisper-system'
+    ? await chamarWhisperSystem(b64)
+    : await chamar('stt', { dataframe_records: [{ audio: b64, language: 'pt', prompt: VOCABULARIO }] });
+  const t = textoPredicao(out);
   // Whisper writes the brand as it hears it: fix "Jini One", "GenAI One" and the like. A plain "GenAI" stays (it is a real term).
   return t.replace(/(^|[^\p{L}])(G[eê]n[ií]e?|Jini|GenAI|Eugenie)\s+(One|Uan|Wan)(?![\p{L}])/giu, '$1Genie One').replace(/(^|[^\p{L}])(Jini|Gen[ií])(?![\p{L}])/giu, '$1Genie').trim();
 }

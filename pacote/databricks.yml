@@ -31,6 +31,9 @@ variables:
   destino_alerta:
     description: Lembrete de abertura de missão (e-mail ou dest:<id>; vazio = sem alerta)
     default: ""
+  app_space:
+    description: App Space para instalar como micro app serverless (Beta); vazio = app normal
+    default: ""
 
 resources:
   jobs:
@@ -46,6 +49,7 @@ resources:
         - { name: PARTICIPANTES_GROUP, default: "${var.participantes_group}" }
         - { name: EMBAIXADORES, default: "${var.embaixadores}" }
         - { name: DESTINO_ALERTA, default: "${var.destino_alerta}" }
+        - { name: APP_SPACE, default: "${var.app_space}" }
       tasks:
         - task_key: instalar
           notebook_task:

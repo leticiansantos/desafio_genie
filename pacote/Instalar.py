@@ -27,6 +27,7 @@ CAMPOS = [
     ("PARTICIPANTES_GROUP", "Grupo de participantes (users = todos)"),
     ("EMBAIXADORES", "E-mails dos embaixadores (vírgula)"),
     ("DESTINO_ALERTA", "Alerta: e-mail ou dest:<id> (opcional)"),
+    ("APP_SPACE", "App Space do micro app (vazio: app normal)"),
 ]
 for nome, rotulo in CAMPOS:
     dbutils.widgets.text(nome, "", rotulo)
@@ -83,6 +84,9 @@ PG_SCHEMA = ENV.get("PG_SCHEMA") or "missoes"
 GRUPO = cfg("PARTICIPANTES_GROUP", "users")
 EMBAIXADORES = cfg("EMBAIXADORES", EU)
 DESTINO_ALERTA = cfg("DESTINO_ALERTA")
+# Serverless micro app (Beta): the app is created inside this App Space, uses the space's compute (scales to zero)
+# and cannot move to another space later. Empty: a regular app with its own compute.
+APP_SPACE = cfg("APP_SPACE")
 # Customer kit: dados/<conta>.json. Generic package (no company file): template install, the company is set in the app's wizard.
 CONTAS = sorted(glob.glob(f"{ROOT}/dados/*.json"))
 WIZARD = ENV.get("SETUP_MODO") == "wizard" or not (ENV.get("EMPRESA_JSON") or CONTAS)
@@ -105,10 +109,32 @@ MODELOS = {
     "stt": ENV.get("MODEL_STT") if ENV.get("MODEL_STT") in EPS else primeiro("databricks-gemini-3-5-flash", "databricks-gemini-2-5-flash", "missoes-stt"),
     "tts": ENV.get("MODEL_TTS") if ENV.get("MODEL_TTS") in EPS else primeiro("pd-tts", "missoes-tts"),
 }
-STT_TIPO = "whisper" if MODELOS["stt"] == "missoes-stt" else ""
+
+# Pitch transcription without Gemini (Azure without ADI): the Whisper large v3 that Databricks publishes in system.ai,
+# served in this workspace on a small GPU that scales to zero. Created here, without waiting for it to be ready.
+STT_ENDPOINT, WHISPER_UC = "missoes-stt", "system.ai.whisper_large_v3"
+
+def tipo_whisper(nome):
+    ep = existe(f"/api/2.0/serving-endpoints/{nome}") or {}
+    ents = ep.get("config", {}).get("served_entities", []) + ep.get("pending_config", {}).get("served_entities", [])
+    return "whisper-system" if any(e.get("entity_name") == WHISPER_UC for e in ents) else "whisper"
+
+if not MODELOS["stt"]:
+    versoes = (existe(f"/api/2.1/unity-catalog/models/{WHISPER_UC}/versions") or {}).get("model_versions", [])
+    prontas = sorted((int(v["version"]) for v in versoes if v.get("status") == "READY"), reverse=True)
+    if prontas:
+        try:
+            api("POST", "/api/2.0/serving-endpoints", {"name": STT_ENDPOINT, "config": {"served_entities": [{
+                "entity_name": WHISPER_UC, "entity_version": str(prontas[0]), "workload_type": "GPU_SMALL",
+                "workload_size": "Small", "scale_to_zero_enabled": True}]}})
+            MODELOS["stt"] = STT_ENDPOINT
+            print(f"Transcrição: endpoint {STT_ENDPOINT} criado a partir de {WHISPER_UC} v{prontas[0]} (GPU pequena, desliga sozinha).")
+        except Exception as e:
+            print(f"Aviso: não foi possível criar o endpoint de transcrição {STT_ENDPOINT}: {str(e)[:300]}")
+STT_TIPO = tipo_whisper(MODELOS["stt"]) if MODELOS["stt"] and "gemini" not in MODELOS["stt"] else ""
 
 print(f"Empresa: {'configurada no app (wizard do primeiro acesso)' if WIZARD else EMPRESA['empresa']}\nWorkspace: {HOST}\nDestino: {FQ} · app {APP_NAME} · Lakebase {LAKEBASE_PROJECT} · warehouse {WAREHOUSE_ID}")
-print(f"Grupo: {GRUPO} · embaixadores: {EMBAIXADORES}")
+print(f"Grupo: {GRUPO} · embaixadores: {EMBAIXADORES}" + (f" · micro app no App Space {APP_SPACE}" if APP_SPACE else ""))
 print("Modelos: " + ", ".join(f"{k}={v or '—'}" for k, v in MODELOS.items()))
 if not MODELOS["stt"]:
     print("Aviso: sem modelo de transcrição, o Genie Pitch fica bloqueado (ver docs/05-modelos-e-ia.md).")
@@ -209,13 +235,17 @@ c = {"app": APP_NAME, "host": HOST, "branch": BRANCH, "database": DATABASE, "spa
 corpo = {"name": APP_NAME, "description": "Desafio Genie: registro, check-points e placar do Programa Embaixador Genie",
          "resources": ic.preparar_app(STAGE, c), "user_api_scopes": ["genie"]}
 if app:
+    if APP_SPACE and app.get("space") not in (None, APP_SPACE):
+        print(f"Aviso: o app {APP_NAME} já existe no App Space {app.get('space')} e não muda de space; para usar {APP_SPACE}, use outro APP_NAME.")
     api("PATCH", f"/api/2.0/apps/{APP_NAME}", corpo)
 else:
-    api("POST", "/api/2.0/apps", corpo)
+    # In an App Space the app takes the space's compute: no compute size is sent.
+    api("POST", "/api/2.0/apps", {**corpo, "space": APP_SPACE} if APP_SPACE else corpo)
 estado_app = lambda: api("GET", f"/api/2.0/apps/{APP_NAME}")
-app = esperar(estado_app, ok=lambda r: r.get("compute_status", {}).get("state") in ("ACTIVE", "STOPPED"),
+# A micro app may sit idle (scaled to zero) before the first deployment: that also counts as ready to deploy.
+app = esperar(estado_app, ok=lambda r: r.get("compute_status", {}).get("state") in ("ACTIVE", "STOPPED") or (APP_SPACE and r.get("compute_status", {}).get("state") not in (None, "STARTING", "UPDATING", "ERROR")),
               falha=lambda r: r.get("compute_status", {}).get("state") == "ERROR", rotulo="Computação do app")
-if app["compute_status"]["state"] == "STOPPED":
+if app["compute_status"]["state"] == "STOPPED" and not APP_SPACE:
     api("POST", f"/api/2.0/apps/{APP_NAME}/start")
     app = esperar(estado_app, ok=lambda r: r.get("compute_status", {}).get("state") == "ACTIVE", rotulo="Início do app")
 if not c["app_url"]:  # first install: the URL exists only after the app is created

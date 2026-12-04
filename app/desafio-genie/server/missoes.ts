@@ -514,7 +514,7 @@ export async function setupMissoes(kit: Kit) {
         uc: UC(), appUrl: APP_URL, grupo: process.env.PARTICIPANTES_GROUP ?? '',
         embaixadores: [...EMBAIXADORES.map((e) => ({ email: e, nome: '', fixo: true })), ...[...EMBAIXADORES_APP.entries()].map(([e, n]) => ({ email: e, nome: n, fixo: false }))],
         modelos: { avaliacao: Boolean(modelo('DATABRICKS_SERVING_ENDPOINT_NAME')), telas: Boolean(modelo('DATABRICKS_SERVING_ENDPOINT_FAST')), transcricao: Boolean(modelo('DATABRICKS_SERVING_ENDPOINT_STT')),
-          transcricaoTipo: modelo('DATABRICKS_SERVING_ENDPOINT_STT_TIPO') === 'whisper' ? 'whisper' : modelo('DATABRICKS_SERVING_ENDPOINT_STT') ? 'gemini' : '', voz: Boolean(modelo('DATABRICKS_SERVING_ENDPOINT_TTS')) },
+          transcricaoTipo: modelo('DATABRICKS_SERVING_ENDPOINT_STT_TIPO').startsWith('whisper') ? 'whisper' : modelo('DATABRICKS_SERVING_ENDPOINT_STT') ? 'gemini' : '', voz: Boolean(modelo('DATABRICKS_SERVING_ENDPOINT_TTS')) },
       });
     }));
     app.post('/api/admin/setup', wrap(async (req, res) => {
