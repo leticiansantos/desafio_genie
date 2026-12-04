@@ -63,9 +63,8 @@ Um script Node com `fetch` que simula N pessoas: registro, uma pergunta e um min
 ## Publicar
 
 ```bash
-./deploy.sh                                          # demo da Planos (só o app)
-SO_APP=1 ./install.sh install/<conta>-fevm.env --yes  # outra demo, só o app
-./install.sh install/<conta>-fevm.env --yes           # completa (dados e Genie também)
+./deploy.sh install/<app>.env                       # só o app de uma instalação
+./install.sh install/<app>.env --yes                 # completa (dados e Genie também)
 ```
 
 Logs do app publicado:

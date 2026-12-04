@@ -84,7 +84,7 @@ erDiagram
 
 Índices: `evento_msg_uq`, `evento_email_ix`, `evento_tipo_ix`, `publicacao_status_ix`, `reacao_email_ix`, `pitch_email_ix`.
 
-Um mesmo projeto Lakebase pode servir várias instalações: cada uma usa o seu `PG_SCHEMA` (as demos do FEVM dividem o projeto `missoes-genie-demos`).
+Um mesmo projeto Lakebase pode servir várias instalações: cada uma usa o seu `PG_SCHEMA`. Atenção: o `uninstall.sh` apaga o projeto inteiro, então use um projeto compartilhado só se for desinstalar à mão.
 
 ## Tabelas de sistema
 

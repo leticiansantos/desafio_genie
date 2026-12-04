@@ -22,6 +22,28 @@ Os demais veem a página de preparação. O passo a passo comentado está no [gu
 |---|---|
 
 
+## Idiomas: português, inglês e espanhol
+
+O participante escolhe o idioma no globo do topo, ao lado do "?". O botão mostra a sigla (PT, EN ou ES) e troca a tela na hora, sem recarregar.
+
+| O que | Como fica em inglês e espanhol |
+|---|---|
+| Telas do participante, onboarding, tours, guias e chat | Traduzidas (`client/src/i18n/textos/<área>.ts`, com as três versões lado a lado) |
+| Conteúdo do programa (missões, quizzes, FAQ, regras, regulamento, prêmios, vídeos, cursos, boas perguntas) | Traduzido pelo catálogo `dados/traducoes/` na geração dos pacotes de setor |
+| Regulamento | Traduzido, com o aviso "versão de referência; vale o texto em português" |
+| Opções do quiz que são nomes dos dados (linhas, praças, desvios) | Iguais nos três idiomas, porque o Genie responde com o nome que está nos dados |
+| Respostas do Genie do programa | No idioma da pergunta; nomes vindos dos dados ficam como estão |
+| Genie Pitch | Rubrica, falas da banca, transcrição e avaliação no idioma da pessoa. A nota e o ranking são os mesmos para todos |
+| Voz da banca | Em português, a voz servida (Kokoro). Em inglês e espanhol, a voz do navegador naquele idioma |
+| Nota da pergunta | Reconhece palavras dos três idiomas; as dicas saem no idioma da tela |
+| Datas, números e calendário (`.ics`) | No formato do idioma (MM/DD em inglês) |
+| Área dos embaixadores, wizard e textos para o Teams | Em português (quem conduz o programa é o time no Brasil) |
+
+Como funciona:
+- **Idioma inicial:** a escolha fica gravada na conta da pessoa (tabela `preferencia`). Sem escolha, vale o idioma do navegador, e o padrão é português.
+- **Servidor:** recebe o idioma em cada chamada pelo cabeçalho `X-Idioma`. Ele entrega o conteúdo e as mensagens de erro naquele idioma (`server/textos.ts`).
+- **Tradução própria:** o app não usa biblioteca de tradução, porque o workspace do cliente instala pacotes por um proxy de npm restrito.
+
 ## Participante
 
 ### Onboarding, em ordem
@@ -90,6 +112,34 @@ O painel é calculado no navegador a partir do `/api/me` (`proximoPasso` em `lib
 - **Menu:** o Início ganha um ponto azul quando há passo pendente.
 
 
+### Chat: perguntar bem e saber quanto custou
+
+O chat do Início ensina a perguntar e mostra o custo de cada pergunta, sem modelo de IA extra e sem custo adicional.
+
+- **Dicas enquanto digita:** a partir de 3 palavras, aparecem a nota em 4 pontos e até duas dicas do que falta. Os critérios são período, métrica, recorte e foco. As dicas não bloqueiam o envio.
+- **Boas práticas:** o botão no topo do chat abre os 6 hábitos de uma boa pergunta e 2 exemplos de antes e depois do setor, com "Perguntar ao Genie".
+- **Esta pergunta:** uma linha abaixo da resposta com o tempo no warehouse, o custo estimado e a nota.
+  - **Ver versão melhor:** aparece quando a nota é menor que 4 e preenche o campo com uma sugestão editável. Se faltar só período ou recorte, completa a própria pergunta; senão, usa o exemplo do setor mais parecido.
+  - **Detalhes:** abre os bytes lidos, o custo de 100 perguntas como aquela, a média da empresa no mês e o aviso de que é uma estimativa.
+- **Perguntas sobre o programa** (dica, missão, pontos, ranking, pitch, regulamento) não recebem nota: a nota vale para perguntas sobre os dados.
+
+Como o custo é calculado:
+1. A resposta do Genie traz o `statement_id` de cada consulta SQL.
+2. Logo depois da resposta, o servidor lê as métricas da consulta na API de histórico de consultas (`/api/2.0/sql/history/queries`). Elas chegam em segundos, enquanto as tabelas de sistema atrasam minutos ou horas.
+3. Custo = tempo da consulta × taxa do warehouse. A taxa é o DBU por hora do tamanho do warehouse vezes o preço de lista por DBU (`system.billing.list_prices`, com um valor de referência se faltar o GRANT).
+4. É um custo marginal: não inclui o tempo ocioso nem o tempo de ligar o warehouse. A IA do Genie não tem custo até 31/01/2027.
+
+O app guarda cada medida na tabela `pergunta_custo` do Lakebase. A nota usa as regras de `shared/qualidadePergunta.ts`, as mesmas no navegador e no servidor, recalculadas a partir do texto.
+
+
+
+
+
+### Minhas perguntas
+
+No menu do nome. É privada: cada pessoa vê só as suas perguntas feitas no app, com a nota, o que faltou, o tempo e o custo estimado de cada uma. No topo ficam os números do mês: perguntas, nota média, percentual de perguntas completas e custo, com a média da empresa ao lado.
+
+
 ### Missões
 
 Linha do tempo das 7 missões por mês, com estado (concluída, aberta, abre em, encerrada, aguardando abertura) e pontos. Cada missão abre o passo a passo, mesmo antes de abrir (prévia). Botão "Todas no calendário" baixa o `.ics`.
@@ -102,7 +152,7 @@ Sala do pitch: cenário, banca, modo (Treino ou Avaliação), rubrica com os pes
 
 ### Ranking
 
-Duas abas: **Placar** (pódio, sua posição, pessoas e áreas) e **Minhas conquistas** (badges com o critério e o botão para baixar e postar).
+Duas abas: **Placar** (pódio, sua posição, pessoas e áreas) e **Minhas conquistas** (badges com o critério e o botão para baixar e postar). O badge **Pergunta de valor** vem com 5 perguntas completas (4 de 4) sobre os dados; não vale pontos.
 
 
 
@@ -115,6 +165,9 @@ Hall da Fama (líderes do placar e top 10 provisório do pitch), formulário par
 
 Vídeos curtos (YouTube oficial da Databricks) com "marcar como assistido" e cursos gratuitos da Databricks Academy.
 
+A seção **Perguntas que geram valor** traz os 6 hábitos e 5 pares de perguntas, antes e depois, do setor. Os pares vêm do pacote do setor (`boas_perguntas`, gerado por `dados/gerar_dados.py`).
+
+
 
 ### Sobre e Perguntas frequentes
 
@@ -124,9 +177,6 @@ Objetivo, jornada em quatro passos, Genie Pitch, prêmios, como ganhar pontos, e
 
 ### Celular e menu do nome
 
-| Início no celular | Missões no celular |
-|---|---|
-| <img src="img/40-celular-inicio.png" width="300" alt="Início no celular"> | <img src="img/41-celular-missoes.png" width="300" alt="Missões no celular"> |
 
 O menu do nome tem: abrir o Genie One, missões no calendário, rever o tour e "Sair do programa e apagar meus dados".
 
@@ -187,11 +237,17 @@ Quem usa o Genie no mês, por perfil, e quanto isso custa de warehouse. Usa a me
   - O Genie executa as consultas com a identidade da pessoa, então `system.query.history` sabe quem perguntou.
   - O custo de lista de cada warehouse no período (`system.billing.usage` com `system.billing.list_prices`) é dividido pela parcela de tempo das consultas do Genie de cada pessoa nele.
   - Não inclui o preço do Genie depois de 31/01/2027.
-- **Projeção para 2027:**
-  - o embaixador informa quantas pessoas espera em cada perfil e vê o custo mensal estimado;
-  - vê também o crédito de referência: US$ 200 por usuário novo até 31/01/2027, até US$ 50 mil, sujeito aos requisitos.
+- **Perguntas no app:** o custo estimado de cada pergunta feita no chat do app e a qualidade delas:
+  - os números do mês: perguntas, custo, nota média e percentual de completas;
+  - a distribuição do custo por pergunta, em 5 faixas;
+  - a qualidade por área;
+  - as 10 perguntas mais caras, com a área e sem nomes.
+
+  O valor é menor que o custo de warehouse do topo porque mede só o tempo das consultas do app. O topo inclui todo o uso do Genie (app e Genie One) e o tempo ocioso do warehouse rateado. A diferença mostra o peso do tempo ocioso.
+- **Projeção para 2027:** o embaixador informa quantas pessoas espera em cada perfil e vê o custo mensal estimado de warehouse.
 - **Demonstração:** nas demos, pessoas e custos fictícios, a US$ 0,045 por pergunta.
 - **Desempenho:** a primeira carga do mês leva até 30 s, e depois fica 15 minutos em cache.
+
 
 
 ### Calendário
@@ -218,7 +274,8 @@ Ranking das maiores notas (top 10 destacado, provisório até 28/01), transcriç
 
 ### Vídeos, Equipe e Personalização
 
-Vídeos: ocultar os do programa e incluir vídeos do YouTube. Equipe: embaixadores fixos (do `.env`) e incluídos no app. Personalização: logo, cor de destaque (contraste mínimo 4,5:1), recado do topo e canal do Teams, com pré-visualização.
+Vídeos: ocultar os do programa e incluir vídeos do YouTube. Equipe: embaixadores fixos (do `.env`) e incluídos no app. Personalização: logo, cor de destaque (contraste mínimo 4,5:1), recado do topo e canal do Teams, com pré-visualização. O cartão **Custo e qualidade das perguntas** define se os participantes veem o custo (os embaixadores sempre veem), se as dicas aparecem enquanto a pessoa digita e a moeda: dólar, ou real com o câmbio informado.
+
 
 
 

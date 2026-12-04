@@ -23,7 +23,7 @@ python3 -I "$ROOT/scripts/gerar_setores.py" >/dev/null
 ( cd "$ROOT/app/desafio-genie" && npm ci --no-audit --no-fund >/dev/null && npm run typecheck >/dev/null && npm run build >/dev/null )
 [ -f "$ROOT/app/desafio-genie/client/dist/index.html" ] || { echo "client/dist/index.html não foi gerado" >&2; exit 1; }
 
-rsync -a --exclude node_modules --exclude /dist --exclude /desafio-genie/dist --exclude /.databricks --exclude /.env --exclude '*.log' "$ROOT/app/" "$DEST/app/"
+rsync -a --exclude node_modules --exclude /dist --exclude /desafio-genie/dist --exclude /.databricks --exclude /.env --exclude /desafio-genie/tsconfig.tsbuildinfo --exclude '*.log' "$ROOT/app/" "$DEST/app/"
 # The kit can be pushed to a Git repository (Git folder install): the compiled client must be versioned there.
 python3 -I - "$DEST/app/desafio-genie/.gitignore" <<'GI'
 import sys
@@ -37,6 +37,7 @@ cp "$ROOT/app/desafio-genie/config/setores/acos-planos/missoes.json" "$DEST/app/
 mkdir -p "$DEST/dados/setores" "$DEST/scripts" "$DEST/lembretes" "$DEST/install" "$DEST/docs"
 cp "$ROOT/dados/gerar_dados.py" "$DEST/dados/"
 cp "$ROOT"/dados/setores/*.json "$DEST/dados/setores/"
+cp -R "$ROOT/dados/traducoes" "$DEST/dados/"
 cp "$ROOT"/scripts/{instalador_comum.py,criar_genie.py,run_sql.py,registrar_whisper.py,whisper_model.py} "$DEST/scripts/"
 cp "$ROOT"/lembretes/*.py "$DEST/lembretes/"
 cp "$ROOT"/{instalar.sh,install.sh,uninstall.sh,INSTALL.md} "$DEST/"

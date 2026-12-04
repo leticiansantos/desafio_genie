@@ -13,6 +13,8 @@ App do **Programa Embaixador Genie**: um programa de adoção em que embaixadore
 | **Meta do programa** | 300 ou mais usuários ativos de Genie em dezembro de 2026 e em janeiro de 2027; mínimo de 200 em cada mês |
 | **Onde roda** | Databricks App (AppKit: React + Express) no workspace do próprio cliente |
 | **Dados** | Lakebase (Postgres) para o app; Unity Catalog para as tabelas sintéticas e o Genie do programa; tabelas de sistema para medir o uso do Genie |
+| **Idiomas** | Português, inglês e espanhol para os participantes, com troca no globo do topo |
+| **Perguntar bem** | Dicas e nota de cada pergunta no chat, e o custo estimado de warehouse logo depois da resposta (Minhas perguntas e aba Perfis e custo) |
 | **IA** | Genie com a identidade de cada pessoa; Claude Sonnet e Haiku, Gemini Flash (fala) e Kokoro (voz) para o Genie Pitch |
 | **Instalação** | Pelo próprio workspace: Git folder (Deploy do bundle e job `instalar`) ou zip importado e notebook **Instalar** |
 | **Kits por cliente** | `scripts/empacotar.sh --conta <conta>` a partir de `dados/<conta>.json` (exemplo: `dados/exemplo.json`) |
@@ -93,7 +95,7 @@ Detalhes, variáveis e armadilhas: [docs/10-desenvolvimento.md](docs/10-desenvol
 .
 ├── app/desafio-genie/        App AppKit (React + Express), ver docs/07-codigo.md
 ├── dados/                    Um JSON por empresa + gerar_dados.py (tabelas sintéticas e missões)
-├── install/                  Arquivos de instalação: <conta>-fevm.env (demo) e <conta>-cliente.env
+├── install/                  Arquivos de instalação: exemplo-cliente.env e <conta>-cliente.env
 ├── install.sh                Instala ou atualiza tudo num workspace
 ├── uninstall.sh              Remove app, Genie, alerta, Lakebase e schema
 ├── scripts/                  run_sql.py e criar_genie.py (usados pelo install.sh)

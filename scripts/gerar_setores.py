@@ -22,7 +22,16 @@ def main():
         r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "dados", "gerar_dados.py"), path, out, "__FQ__"], capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"{s['id']}: {r.stderr[-800:]}")
-        m = json.load(open(os.path.join(out, "missoes.json"), encoding="utf-8"))
+        # The wizard summary is in Portuguese: translated fields come as {"pt", "en", "es"}.
+        def pt(v):
+            if isinstance(v, dict) and "pt" in v:
+                return v["pt"]
+            if isinstance(v, list):
+                return [pt(x) for x in v]
+            if isinstance(v, dict):
+                return {k: pt(x) for k, x in v.items()}
+            return v
+        m = pt(json.load(open(os.path.join(out, "missoes.json"), encoding="utf-8")))
         voc = json.load(open(os.path.join(out, "vocabulario.json"), encoding="utf-8"))
         quiz = next((x["quiz"] for x in m["missoes"] if x.get("quiz") and x["codigo"] == "M2"), None)
         resumo = {
