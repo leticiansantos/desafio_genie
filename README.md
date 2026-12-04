@@ -84,6 +84,7 @@ Detalhes, variáveis e armadilhas: [docs/10-desenvolvimento.md](docs/10-desenvol
 | 11 | [Operação](docs/11-operacao.md) | Rotina do programa, custos, logs, problemas comuns |
 | 12 | [Guia do embaixador](docs/12-guia-do-embaixador.md) | Wizard de configuração, onboarding do participante e a operação do dia a dia, com prints |
 | 13 | [Guia do SA](docs/13-guia-do-sa.md) | Replicar o programa numa conta com o zip: qualificação, checklist, dia da instalação, conferência, atualização |
+| 14 | [Custos](docs/14-custos.md) | Estimativa mensal por peça (app, Lakebase, warehouse, modelos, Whisper), como reduzir e como medir |
 
 
 ## Estrutura do repositório

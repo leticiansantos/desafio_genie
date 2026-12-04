@@ -39,6 +39,8 @@ gantt
 
 ## Custos e consumo
 
+Estimativa em dólares, por peça, e como medir no workspace: [14-custos.md](14-custos.md).
+
 | Item | Como controlar |
 |---|---|
 | App (compute) | Sempre ligado enquanto o programa está aberto; nas demos, `databricks apps stop` fora das reuniões |
